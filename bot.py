@@ -1,5 +1,4 @@
 import os
-import tempfile
 import mimetypes
 from pathlib import Path
 from pyrogram import Client, filters
@@ -22,15 +21,10 @@ async def start(client, message: Message):
 async def media_to_file(client, message: Message):
     media = message.video or message.animation or message.photo
     filename = Path(getattr(media, "file_name", None) or ("photo.jpg" if message.photo else "video.mp4")).name
-    status = await message.reply_text("অপেক্ষা করুন, ফাইল বানাচ্ছি...")
     try:
-        with tempfile.TemporaryDirectory() as temp:
-            path = str(Path(temp) / filename)
-            await message.download(file_name=path)
-            await message.reply_document(document=path, file_name=filename)
-        await status.delete()
+        await message.reply_document(document=media.file_id, file_name=filename)
     except Exception as e:
-        await status.edit_text("সমস্যা হয়েছে: " + str(e))
+        await message.reply_text("সমস্যা হয়েছে: " + str(e))
 
 @app.on_message(filters.document & filters.private)
 async def file_to_media(client, message: Message):
@@ -43,20 +37,15 @@ async def file_to_media(client, message: Message):
     if not is_video and not is_image:
         await message.reply_text("শুধু ভিডিও বা ছবির ফাইল পাঠান।")
         return
-    status = await message.reply_text("অপেক্ষা করুন, বানাচ্ছি...")
     try:
-        with tempfile.TemporaryDirectory() as temp:
-            path = str(Path(temp) / filename)
-            await message.download(file_name=path)
-            if is_video:
-                await message.reply_video(video=path, file_name=filename, supports_streaming=True)
-            elif ext == ".gif":
-                await message.reply_animation(animation=path, file_name=filename)
-            else:
-                await message.reply_photo(photo=path)
-        await status.delete()
+        if is_video:
+            await message.reply_video(video=doc.file_id, supports_streaming=True)
+        elif ext == ".gif":
+            await message.reply_animation(animation=doc.file_id)
+        else:
+            await message.reply_photo(photo=doc.file_id)
     except Exception as e:
-        await status.edit_text("সমস্যা হয়েছে: " + str(e))
+        await message.reply_text("সমস্যা হয়েছে: " + str(e))
 
 @app.on_message(filters.text & ~filters.command("start") & filters.private)
 async def text_msg(client, message: Message):
